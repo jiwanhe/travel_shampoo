@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>河內＋下龍灣 6日冒險手冊｜清爽日系手遊版</title>
+    <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@200..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
-
     :root {
       --bg-sky: #eaf6f9;
       --bg-mint: #f4fbf8;
@@ -39,7 +40,7 @@
         linear-gradient(155deg, #e7f5fa 0%, #f5fbfb 48%, #edf8f3 100%);
       background-size: 20px 20px, 100% 100%;
       color: var(--text-main);
-      font-family: 'M PLUS Rounded 1c', 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Chiron GoRound TC', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
       min-height: 100vh;
       overflow-x: hidden;
     }
@@ -242,6 +243,46 @@
     @keyframes toastPop {
       from { opacity: 0; transform: translate(-50%, 16px) scale(0.95); }
       to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    /* Leaflet route preview styling */
+    #route-map {
+      height: 260px;
+      width: 100%;
+      border-radius: 16px;
+      z-index: 1;
+      background: #e5f3f8;
+    }
+    @media (min-width: 640px) {
+      #route-map { height: 310px; }
+    }
+    .jp-map-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: #ff5f87;
+      border: 2.5px solid #ffffff;
+      color: #ffffff;
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(32, 60, 82, 0.35);
+    }
+    .jp-map-pin.is-spa { background: #1ea886; }
+    .jp-map-pin.is-boss { background: #f59e0b; }
+    .leaflet-popup-content {
+      font-family: 'Chiron GoRound TC', 'Noto Sans TC', sans-serif;
+      font-size: 12px;
+      line-height: 1.45;
+      margin: 10px 12px;
+    }
+    .leaflet-container a.gmap-link {
+      color: #1f78b4;
+      font-weight: 800;
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -462,6 +503,25 @@
         <div id="day-pills" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
       </div>
       <div id="day-header" class="jp-panel rounded-2xl p-4 sm:p-5"></div>
+
+      <!-- Interactive Real-Coordinate Route Preview Map (Leaflet + ArcGIS Tiles) -->
+      <div class="jp-panel rounded-2xl p-3 sm:p-4 overflow-hidden">
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e6f4fc] text-[#2a86c4]">
+              <i data-lucide="navigation" class="h-3.5 w-3.5"></i>
+            </span>
+            <h3 class="text-sm font-extrabold text-[#253a4d] truncate">當日移動路線預覽（實際座標）</h3>
+          </div>
+          <a id="gmap-day-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="jp-btn-pink shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold flex items-center gap-1">
+            <i data-lucide="external-link" class="h-3 w-3"></i>
+            <span>開啟 Google 地圖路線</span>
+          </a>
+        </div>
+        <div id="route-map" class="border-2 border-[#d3e3ed]"></div>
+        <p class="mt-2 text-[11px] text-[#60798d] leading-relaxed">💡 點選地圖上的編號圓點可看停留點與單點 Google 地圖導航。虛線為景點順序示意，實際街區路線與即時塞車請點擊右上角開啟 Google 地圖。</p>
+      </div>
+
       <div id="quest-list" class="space-y-2.5"></div>
       <div id="day-tip" class="rounded-2xl border-2 border-[#f6dc93] bg-[#fffbeb] p-3.5 text-xs sm:text-sm text-[#6b4f0c] shadow-sm"></div>
     </section>
@@ -1051,6 +1111,7 @@
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (window.lucide) lucide.createIcons();
+      if (tabName === 'days') setTimeout(() => updateRouteMap(state.activeDay), 150);
     }
 
     function renderChapterGrid() {
@@ -1164,6 +1225,7 @@
       });
 
       document.getElementById('day-tip').innerHTML = `<span class="font-black text-[#9e6f00]">📜 領隊小提醒：</span>${day.tip}`;
+      updateRouteMap(day.id);
     }
 
     function renderSpaSection() {
@@ -1367,6 +1429,109 @@
       resetModal.classList.add('hidden'); resetModal.classList.remove('flex');
       showToast('🔄 進度已重置回 RANK 1！');
     });
+
+
+    // Verified real coordinates (from search results)
+    const DAY_ROUTES = {
+      d1: [
+        { name: '還劍湖・老城區中心', time: '13:45 / 15:55', lat: 21.0288, lng: 105.8506, kind: 'main' },
+        { name: '河內大教堂', time: '15:30', lat: 21.02887, lng: 105.84993, kind: 'side' },
+        { name: '還劍湖・玉山祠 / 水上木偶戲', time: '15:55 / 18:00', lat: 21.0288, lng: 105.8506, kind: 'boss' }
+      ],
+      d2: [
+        { name: '胡志明陵・巴亭廣場', time: '08:15', lat: 21.03678, lng: 105.83469, kind: 'main' },
+        { name: '還劍湖・老城區午餐午休', time: '11:10–14:00', lat: 21.0288, lng: 105.8506, kind: 'main' },
+        { name: '文廟（火車街清場備案）', time: '14:30', lat: 21.02861, lng: 105.83556, kind: 'side' },
+        { name: '法國區・河內歌劇院 / 竹子馬戲', time: '16:10–18:00', lat: 21.02419, lng: 105.85783, kind: 'boss' }
+      ],
+      d3: [
+        { name: '河內老城區（飯店出發）', time: '07:30', lat: 21.0288, lng: 105.8506, kind: 'main' },
+        { name: '下龍灣（一日遊海域）', time: '10:30–16:30', lat: 20.9277, lng: 107.1834, kind: 'boss' },
+        { name: '老城區 Monie Spa 洗頭 #1', time: '20:45', lat: 21.0288, lng: 105.8506, kind: 'spa' }
+      ],
+      d4: [
+        { name: '老城區（早午餐）', time: '09:00', lat: 21.0288, lng: 105.8506, kind: 'main' },
+        { name: '昇龍皇城遺址', time: '10:00', lat: 21.0375, lng: 105.84045, kind: 'main' },
+        { name: '鉢場陶瓷村', time: '13:45', lat: 20.9775, lng: 105.9222, kind: 'boss' },
+        { name: '老城區 Nhà Spa 洗頭 #2', time: '17:15', lat: 21.0288, lng: 105.8506, kind: 'spa' }
+      ],
+      d5: [
+        { name: '老城區（早餐）', time: '09:30', lat: 21.0288, lng: 105.8506, kind: 'main' },
+        { name: '西湖・鎮國寺', time: '10:15', lat: 21.04788, lng: 105.83684, kind: 'main' },
+        { name: '老城區 ILY 洗頭 #3 + 按摩', time: '13:00', lat: 21.0288, lng: 105.8506, kind: 'spa' },
+        { name: '火爐監獄夜間導覽', time: '19:00', lat: 21.02538, lng: 105.84643, kind: 'boss' }
+      ],
+      d6: [
+        { name: '老城區・還劍湖（早餐與採買）', time: '09:00–14:30', lat: 21.0288, lng: 105.8506, kind: 'main' }
+      ]
+    };
+
+    let routeMapInstance = null;
+    let routeLayerGroup = null;
+
+    function updateRouteMap(dayId) {
+      const container = document.getElementById('route-map');
+      const gmapLink = document.getElementById('gmap-day-link');
+      const stops = DAY_ROUTES[dayId] || DAY_ROUTES.d1;
+
+      // Update Google Maps full-day direction URL
+      if (gmapLink) {
+        if (stops.length === 1) {
+          gmapLink.href = `https://www.google.com/maps/search/?api=1&query=${stops[0].lat},${stops[0].lng}`;
+        } else {
+          const origin = `${stops[0].lat},${stops[0].lng}`;
+          const dest = `${stops[stops.length - 1].lat},${stops[stops.length - 1].lng}`;
+          const mid = stops.slice(1, -1).map(p => `${p.lat},${p.lng}`).join('|');
+          gmapLink.href = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}${mid ? '&waypoints=' + encodeURIComponent(mid) : ''}&travelmode=driving`;
+        }
+      }
+
+      if (!container || typeof L === 'undefined') return;
+
+      if (!routeMapInstance) {
+        routeMapInstance = L.map(container, { scrollWheelZoom: false });
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 18
+        }).addTo(routeMapInstance);
+        routeLayerGroup = L.layerGroup().addTo(routeMapInstance);
+      }
+
+      routeLayerGroup.clearLayers();
+      const coords = stops.map(p => [p.lat, p.lng]);
+
+      if (coords.length > 1) {
+        L.polyline(coords, {
+          color: '#ff5f87',
+          weight: 4,
+          opacity: 0.85,
+          dashArray: '7, 7'
+        }).addTo(routeLayerGroup);
+      }
+
+      stops.forEach((p, idx) => {
+        const cls = p.kind === 'spa' ? 'is-spa' : (p.kind === 'boss' ? 'is-boss' : '');
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="jp-map-pin ${cls}">${idx + 1}</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+        const singleUrl = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+        L.marker([p.lat, p.lng], { icon })
+          .bindPopup(`<strong>${idx + 1}. ${p.name}</strong><br><span style="color:#5c7890">${p.time}</span><br><a class="gmap-link" href="${singleUrl}" target="_blank" rel="noopener noreferrer">在 Google 地圖開啟 →</a>`)
+          .addTo(routeLayerGroup);
+      });
+
+      setTimeout(() => {
+        routeMapInstance.invalidateSize();
+        if (coords.length === 1) {
+          routeMapInstance.setView(coords[0], 15);
+        } else {
+          routeMapInstance.fitBounds(coords, { padding: [36, 36], maxZoom: 15 });
+        }
+      }, 120);
+    }
 
     renderAudit();
     renderAllDynamic();
